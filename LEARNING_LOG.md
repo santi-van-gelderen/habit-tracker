@@ -49,31 +49,48 @@ Si és sí: quin repte il·lustra.
 
 ## Entrades
 
-### 2026-01-15 — Exemple: registrar el progrés d'un hàbit de tipus quantitat
+### 2026-11-28 — Esquema inicial de la base de dades i restriccions
 
 **Què hem fet**
-Hem afegit un endpoint per registrar el progrés diari d'un hàbit de quantitat (per exemple, aigua beguda) i una taula `habit_logs` que desa una fila per hàbit i dia.
+Hem creat `db/schema.sql` amb les taules `users`, `habits` i `habit_logs`, i `db/seed.sql` amb dades de prova (4 hàbits, 2 usuaris i casos de ratxa). Hem provat de violar les restriccions a propòsit i hem afegit un `CHECK` perquè el nom d'un hàbit no pugui estar buit.
 
 **Problema que resolia**
-Els hàbits de tipus quantitat no es poden modelar com un simple complert/no complert: cal desar un valor i comparar-lo amb l'objectiu.
+Calia un model de dades que garantís la integritat per si mateix, sense dependre només de l'aplicació, i unes dades de prova amb casos útils per a les consultes de ratxa.
 
 **Alternatives valorades**
-- Una taula per cada tipus d'hàbit: model molt explícit, però duplica estructura i complica les consultes.
-- Una sola taula `habit_logs` amb una columna `value` numèrica: més senzilla i fàcil d'agregar, però el significat del valor depèn del tipus d'hàbit.
-- **Triada:** una sola taula, perquè simplifica les consultes d'historial i estadístiques, i el tipus d'hàbit ja viu a la taula `habits`.
+- Com representar que un hàbit s'ha complert:
+  - Existència de fila (triada): simple, i les consultes de ratxa i compliment són directes. Els altres tipus d'hàbit exigiran una migració.
+  - Fila amb columna `completed`: distingeix "no fet" de "no registrat", però no aporta res si no es creen files buides.
+  - Columna `value` genèrica: prepara els altres tipus, però complica el model abans d'hora.
+- Esborrar hàbits amb registres:
+  - Bloquejar (comportament per defecte), cascada o arxivar. **Triada:** arxivar amb `archived_at` per a l'ús normal, i bloqueig a la base de dades com a xarxa de seguretat.
+- Validar el nom buit:
+  - Només al formulari o també a la base de dades. **Triada:** `CHECK` a la base de dades, i validació al formulari més endavant.
 
 **Conceptes nous**
-- Constraint `UNIQUE (habit_id, date)`: evita dos registres per al mateix hàbit i dia a nivell de base de dades, no només a l'aplicació.
-- Validació de l'entrada amb un esquema: es rebutgen valors negatius abans d'arribar a la base de dades.
+- Les claus foranes fan que l'ordre de creació i d'esborrat de les taules importi (de fet, l'ordre dels `DROP` és l'invers).
+- `UNIQUE (habit_id, log_date)` impedeix duplicats a nivell de base de dades.
+- `CHECK` valida una condició arbitrària sobre cada fila.
+- `NULL` i `''` són coses diferents: `NOT NULL` accepta una cadena buida.
+- `now()` retorna l'hora d'inici de la transacció, no la de cada fila.
 
 **Problemes trobats**
-- Vaig desar la data amb la zona horària del servidor i els registres de la nit sortien el dia següent → s'ha decidit desar el dia com a `DATE` calculat segons la zona de l'usuari.
+- A Git Bash, `Get-Content` no existeix: cal usar `<` per enviar un fitxer a `psql`.
+- La primera execució de `schema.sql` no va mostrar res perquè el fitxer no estava desat.
 
-**Què n'he entès**
-_(Aquí escriuria jo, de memòria, com funciona i per què està fet així.)_
+**Què n'he entès** (escrit per mi, sense mirar res)
+- Hem creat la taula d'hàbits amb "NOT NULL", però no n'hi havia prou perquè això et permetia crear un hàbit amb el nom buit. NOT NULL només rebutja el valor NULL ("no hi ha valor"), i una cadena buida '' sí que és un valor.
+Per resoldre-ho hem creat una constraint a la taula: CONSTRAINT habits_name_not_blank CHECK (length(trim(name)) > 0)
+
+- Un log d'hàbit té referència a un hàbit: habit_id   UUID NOT NULL REFERENCES habits(id)
+La part REFERENCES habits(id) (la clau forana) fa que l'hàbit no es pugui eliminar si hi ha logs, cosa que és correcte perquè això evita problemes d'esborrat de dades per error. "CASCADE" permetria eliminar un hàbit amb registres, ja que eliminaria aquest i els registres que té relacionats. En aquest cas, preferim no fer-ho perquè això permetria eliminar logs per error.
+Per treure un hàbit que ja no vol, l'usuari l'arxiva amb archived_at: desapareix d'"Avui" però conserva l'historial
 
 **Pendent de repassar**
-- Com tractar canvis d'horari d'estiu en els càlculs de ratxa.
+- `trim` només treu espais, no tabuladors ni salts de línia.
+- Decidir què passa en esborrar un compte d'usuari (potser `CASCADE`).
+- Substituir els `DROP` per migracions quan hi hagi dades que no es puguin perdre.
+- Quan un usuari esborra el seu compte, què hauria de passar amb els seus hàbits i registres?
 
-**Candidat al portfolio?** Sí
-Repte: modelar hàbits de tipus diferents amb un esquema únic i dates segons la zona de l'usuari.
+**Candidat al portfolio?** No, de moment
+És una base sòlida, però encara no és un repte per si sol. Pot guanyar valor combinat amb la ratxa o amb les migracions.
