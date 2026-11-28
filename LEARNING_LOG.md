@@ -79,12 +79,9 @@ Calia un model de dades que garantís la integritat per si mateix, sense dependr
 - La primera execució de `schema.sql` no va mostrar res perquè el fitxer no estava desat.
 
 **Què n'he entès** (escrit per mi, sense mirar res)
-- Hem creat la taula d'hàbits amb "NOT NULL", però no n'hi havia prou perquè això et permetia crear un hàbit amb el nom buit. NOT NULL només rebutja el valor NULL ("no hi ha valor"), i una cadena buida '' sí que és un valor.
-Per resoldre-ho hem creat una constraint a la taula: CONSTRAINT habits_name_not_blank CHECK (length(trim(name)) > 0)
-
-- Un log d'hàbit té referència a un hàbit: habit_id   UUID NOT NULL REFERENCES habits(id)
-La part REFERENCES habits(id) (la clau forana) fa que l'hàbit no es pugui eliminar si hi ha logs, cosa que és correcte perquè això evita problemes d'esborrat de dades per error. "CASCADE" permetria eliminar un hàbit amb registres, ja que eliminaria aquest i els registres que té relacionats. En aquest cas, preferim no fer-ho perquè això permetria eliminar logs per error.
-Per treure un hàbit que ja no vol, l'usuari l'arxiva amb archived_at: desapareix d'"Avui" però conserva l'historial
+- Hem creat la taula d'hàbits amb `NOT NULL`, però no n'hi havia prou perquè això et permetia crear un hàbit amb el nom buit. `NOT NULL` només rebutja el valor `NULL` ("no hi ha valor"), i una cadena buida `''` sí que és un valor. Per resoldre-ho hem creat una constraint a la taula: `CONSTRAINT habits_name_not_blank CHECK (length(trim(name)) > 0)`.
+- Un log d'hàbit té referència a un hàbit: `habit_id UUID NOT NULL REFERENCES habits(id)`. La part `REFERENCES habits(id)` (la clau forana) fa que l'hàbit no es pugui eliminar si hi ha logs, cosa que és correcta perquè evita problemes d'esborrat de dades per error. `CASCADE` permetria eliminar un hàbit amb registres, ja que eliminaria aquest i els registres relacionats. En aquest cas preferim no fer-ho perquè permetria eliminar logs per error.
+- Per treure un hàbit que ja no vol, l'usuari l'arxiva amb `archived_at`: desapareix d'"Avui" però conserva l'historial.
 
 **Pendent de repassar**
 - `trim` només treu espais, no tabuladors ni salts de línia.
